@@ -13,12 +13,22 @@ import (
 )
 
 func runMods(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "add":
+			return runModsAdd(args[1:], stdout, stderr)
+		case "remove":
+			return runModsRemove(args[1:], stdout, stderr)
+		}
+	}
 	flags := flag.NewFlagSet("cairn mods", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	prismDir := flags.String("prism-dir", "", "Prism data directory (default $"+prism.DataDirEnv+" or ~/Library/Application Support/PrismLauncher)")
 	asJSON := flags.Bool("json", false, "print mods as JSON")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: cairn mods [flags] <instance ID>")
+		fmt.Fprintln(stderr, "       cairn mods add [flags] <instance ID> <jar file | modrinth:slug>")
+		fmt.Fprintln(stderr, "       cairn mods remove [flags] <instance ID> <filename>")
 		flags.PrintDefaults()
 	}
 	ids, err := parseInterspersed(flags, args)
