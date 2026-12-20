@@ -8,7 +8,7 @@ instances. It offers three front ends built on one core:
 - MCP server, so AI agents can work with your instances
 
 Status: early development. The CLI can list instances and installed mods, and launch and stop instances.
-The Web UI lists, filters, launches and stops instances. The MCP server is not there yet.
+The Web UI lists, filters, launches and stops instances. The MCP server lists instances and mods, and launches and stops instances.
 
 ## Usage
 
@@ -75,6 +75,27 @@ seconds.
 The server listens on 127.0.0.1 only and refuses requests whose `Host` is
 not a loopback name, so other machines and other web sites cannot reach it.
 `--prism-dir` and `CAIRN_PRISM_DIR` work as for the other commands.
+
+## MCP server
+
+```sh
+cairn mcp                          # speaks MCP over stdin and stdout
+claude mcp add cairn -- cairn mcp  # example: register it in Claude Code
+```
+
+Tools:
+
+| Tool | What it does |
+| --- | --- |
+| `list_instances` | Same as `cairn list`: filter by `name`, `loader`, `mc`, `group`, and `sort`. |
+| `list_mods` | Same as `cairn mods` for one `instance`. |
+| `launch_instance` | Same as `cairn launch`. |
+| `stop_instance` | Same as `cairn stop`. |
+
+Only stdio is supported, so the server runs as a child of the client and no
+port is opened. The tools never write to an instance folder: mods and
+instance settings stay as they are. `--prism-dir` and `CAIRN_PRISM_DIR` work
+as for the other commands.
 
 ## Requirements
 

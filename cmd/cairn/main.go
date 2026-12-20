@@ -26,6 +26,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return runMods(args[1:], stdout, stderr)
 		case "serve":
 			return runServe(args[1:], stdout, stderr)
+		case "mcp":
+			return runMCP(args[1:], stdout, stderr)
 		default:
 			fmt.Fprintf(stderr, "cairn: unknown command %q\n", args[0])
 			usage(stderr)
@@ -62,6 +64,7 @@ Commands:
   launch  launch an instance
   stop    stop an instance
   serve   serve the web UI on 127.0.0.1
+  mcp     run an MCP server on stdin and stdout
 
 Flags:
   -version    print version and exit
