@@ -1,0 +1,152 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --row-alt: #f6f8fa;
+  --error: #cf222e;
+  --running-bg: #dafbe1;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 13px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181b;
+    --fg: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --row-alt: #1c1f23;
+    --error: #f85149;
+    --running-bg: #12301b;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.page {
+  padding: 0 12px 12px;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+.toolbar h1 {
+  margin: 0 8px 0 0;
+  font-size: 15px;
+}
+
+.toolbar input[type="search"] {
+  width: 220px;
+}
+
+.toolbar input.mc {
+  width: 110px;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.count {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th button {
+  border: none;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+}
+
+.num {
+  text-align: right;
+}
+
+tbody tr:nth-child(even) {
+  background: var(--row-alt);
+}
+
+tbody tr.running {
+  background: var(--running-bg);
+}
+
+td.actions {
+  width: 1%;
+}
+
+td.actions button {
+  min-width: 64px;
+}
+
+.warn {
+  color: var(--error);
+  cursor: help;
+}
+
+.error {
+  color: var(--error);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
