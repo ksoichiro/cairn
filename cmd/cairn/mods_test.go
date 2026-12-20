@@ -56,3 +56,30 @@ func TestRunMods(t *testing.T) {
 		t.Fatalf("missing instance: exit %d, stdout %q, stderr %q", code, out.String(), errs.String())
 	}
 }
+
+func TestRunCreateAndModsWrite(t *testing.T) {
+	data := t.TempDir()
+	var out, errs bytes.Buffer
+	if code := run([]string{"create", "--prism-dir", data, "--mc", "1.21.1", "--loader", "fabric", "--loader-version", "0.16.5", "Test Pack"}, &out, &errs); code != 0 || out.String() != "Created: Test Pack\n" {
+		t.Fatalf("create: %d %q %q", code, out.String(), errs.String())
+	}
+	src := filepath.Join(t.TempDir(), "a.jar")
+	if err := os.WriteFile(src, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"mods", "add", "--prism-dir", data, "Test Pack", src}, &out, &errs); code != 0 || out.String() != "Added: a.jar\n" {
+		t.Fatalf("add: %d %q %q", code, out.String(), errs.String())
+	}
+	out.Reset()
+	if code := run([]string{"mods", "remove", "Test Pack", "a.jar", "--prism-dir", data}, &out, &errs); code != 0 || out.String() != "Removed: a.jar\n" {
+		t.Fatalf("remove: %d %q %q", code, out.String(), errs.String())
+	}
+	errs.Reset()
+	if code := run([]string{"mods", "remove", "--prism-dir", data, "Test Pack", "a.jar"}, &out, &errs); code != 1 || !strings.Contains(errs.String(), "not found") {
+		t.Fatalf("second remove: %d %q", code, errs.String())
+	}
+	if code := run([]string{"create", "--prism-dir", data}, &out, &errs); code != 2 {
+		t.Errorf("create without name: %d", code)
+	}
+}
