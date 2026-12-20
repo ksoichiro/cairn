@@ -35,8 +35,7 @@ Cairn reads `~/Library/Application Support/PrismLauncher` by default. Use
 ./bin/cairn mods 'My Instance' --json
 ```
 
-Use the instance folder name as the ID (not its display name). To use
-a non-default data directory with `mods`, set `CAIRN_PRISM_DIR`.
+Use the instance folder name as the ID (not its display name).
 
 The listing is read-only. It shows each archive's filename, mod ID, version,
 and whether it is enabled. Files ending in `.disabled` are listed as disabled.

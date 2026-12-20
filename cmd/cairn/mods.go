@@ -13,43 +13,34 @@ import (
 )
 
 func runMods(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("mods", flag.ContinueOnError)
+	flags := flag.NewFlagSet("cairn mods", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	prismDir := flags.String("prism-dir", "", "Prism data directory (default $"+prism.DataDirEnv+" or ~/Library/Application Support/PrismLauncher)")
 	asJSON := flags.Bool("json", false, "print mods as JSON")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: cairn mods <instance ID> [--json]")
+		fmt.Fprintln(stderr, "Usage: cairn mods [flags] <instance ID>")
 		flags.PrintDefaults()
 	}
-	if err := flags.Parse(args); err != nil {
+	ids, err := parseInterspersed(flags, args)
+	if err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
 		return 2
 	}
-	if flags.NArg() == 0 {
+	if len(ids) != 1 {
 		flags.Usage()
 		return 2
 	}
-	id, rest := flags.Arg(0), flags.Args()[1:]
-	// Go's flag parser stops at the first positional argument.
-	// Also accept --json after the instance ID, as shown in the usage.
-	if err := flags.Parse(rest); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
-	if flags.NArg() != 0 {
-		flags.Usage()
-		return 2
-	}
-	dataDir, err := prism.ResolveDataDir("")
+	dataDir, err := prism.ResolveDataDir(*prismDir)
 	if err == nil {
 		var mods []prism.Mod
-		mods, err = prism.ListMods(dataDir, id)
+		mods, err = prism.ListMods(dataDir, ids[0])
 		if err == nil {
 			if *asJSON {
-				err = json.NewEncoder(stdout).Encode(mods)
+				enc := json.NewEncoder(stdout)
+				enc.SetIndent("", "  ")
+				err = enc.Encode(mods)
 			} else {
 				err = writeModTable(stdout, mods)
 			}
@@ -74,7 +65,7 @@ func writeModTable(out io.Writer, mods []prism.Mod) error {
 		if !m.Enabled {
 			state = "disabled"
 		}
-		if _, err := fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", tableField(m.Filename), tableField(m.ID), tableField(m.Version), state); err != nil {
+		if _, err := fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", tableField(m.Filename), orDash(tableField(m.ID)), orDash(tableField(m.Version)), state); err != nil {
 			return err
 		}
 	}
