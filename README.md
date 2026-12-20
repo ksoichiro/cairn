@@ -7,7 +7,7 @@ instances. It offers three front ends built on one core:
 - Local Web UI served by the same binary
 - MCP server, so AI agents can work with your instances
 
-Status: early development. The CLI can list instances and installed mods.
+Status: early development. The CLI can list instances and installed mods, and launch and stop instances.
 The Web UI and the MCP server are not there yet.
 
 ## Usage
@@ -22,11 +22,24 @@ cairn list --json               # machine-readable output
 ```
 
 Columns: ID, group, Minecraft version, loader and its version, number of
-enabled mods, last launch. Cairn only reads Prism's files, so it is safe to
-run while Prism is open.
+enabled mods, last launch, and whether the instance is running.
 
 Cairn reads `~/Library/Application Support/PrismLauncher` by default. Use
 `--prism-dir` or `CAIRN_PRISM_DIR` to point it at another data directory.
+
+## Launch and stop an instance
+
+```sh
+cairn launch "My Instance"
+cairn stop "My Instance"
+```
+
+Launch requests an instance from Prism Launcher without the `--show-window`
+flag. A successful command means the launcher process started, not that the
+game finished starting. Prism handles subsequent launch errors. Stop sends SIGTERM to
+the matching game process and sends SIGKILL if it is still running after ten
+seconds. Forced termination may leave world data unsaved. Running detection
+uses the Prism Java launcher arguments and can miss other launch methods.
 
 ## List installed mods
 

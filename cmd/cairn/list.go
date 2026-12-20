@@ -11,6 +11,8 @@ import (
 	"github.com/ksoichiro/cairn/internal/prism"
 )
 
+var runningInstances = prism.RunningInstances
+
 func runList(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("cairn list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -72,6 +74,14 @@ Flags:
 		fmt.Fprintf(stderr, "cairn list: %v\n", err)
 		return 1
 	}
+	running, err := runningInstances(all)
+	if err != nil {
+		fmt.Fprintf(stderr, "cairn list: %v\n", err)
+		return 1
+	}
+	for i := range all {
+		all[i].Running = running[all[i].ID]
+	}
 	list := filter.Apply(all)
 	prism.SortInstances(list, key, *reverse)
 
@@ -118,15 +128,16 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 
 func writeTable(w io.Writer, list []prism.Instance) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tGROUP\tMC\tLOADER\tMODS\tLAST LAUNCH")
+	fmt.Fprintln(tw, "ID\tGROUP\tMC\tLOADER\tMODS\tLAST LAUNCH\tRUNNING")
 	for _, inst := range list {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\n",
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\t%t\n",
 			inst.ID,
 			orDash(inst.Group),
 			orDash(inst.MinecraftVersion),
 			loaderLabel(inst),
 			inst.ModCount,
 			lastLaunchLabel(inst.LastLaunch),
+			inst.Running,
 		)
 	}
 	return tw.Flush()

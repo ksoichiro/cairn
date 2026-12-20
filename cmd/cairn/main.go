@@ -20,6 +20,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		switch args[0] {
 		case "list":
 			return runList(args[1:], stdout, stderr)
+		case "launch", "stop":
+			return runOperation(args[0], args[1:], stdout, stderr)
 		case "mods":
 			return runMods(args[1:], stdout, stderr)
 		default:
@@ -55,6 +57,8 @@ func usage(w io.Writer) {
 Commands:
   list    list Prism Launcher instances
   mods    list installed mods for an instance
+  launch  launch an instance
+  stop    stop an instance
 
 Flags:
   -version    print version and exit

@@ -65,6 +65,9 @@ type Instance struct {
 	Loader           Loader `json:"loader,omitempty"`
 	LoaderVersion    string `json:"loaderVersion,omitempty"`
 
+	// Running indicates whether the instance is running.
+	Running bool `json:"running"`
+
 	// LastLaunch is zero when the instance was never launched.
 	LastLaunch time.Time `json:"lastLaunch,omitzero"`
 	// TotalPlayed is the total play time.
