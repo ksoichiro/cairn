@@ -17,13 +17,23 @@ binary, and an MCP server.
 - `cmd/cairn/`: entry point of the `cairn` binary. Keep it thin.
 - `internal/`: the core (instance discovery, reading, operations) shared by
   every front end. Front ends must not read Prism files directly.
+  - `internal/server`: HTTP API behind `cairn serve`.
+  - `internal/webui`: embeds the built Web UI (`dist/`, generated, not
+    committed).
+- `web/`: Web UI source (pnpm + Vite + React).
 
 ## Commands
 
-- `make build`: build `bin/cairn` (version from `git describe`).
-- `make test`: run tests.
+- `make build`: build the Web UI, then `bin/cairn` (version from
+  `git describe`). Needs Node.js 22 or later and pnpm.
+- `make test`: run Go tests.
 - `make lint`: `gofmt` check and `go vet`.
-- `make ci`: lint, test and build. Run before every commit.
+- `make web`: build the Web UI into `internal/webui/dist` (runs `web-deps`).
+- `make web-deps`: `pnpm install --frozen-lockfile` in `web/`.
+- `make web-test`: run Web UI tests.
+- `make web-lint`: lint the Web UI.
+- `make ci`: lint, web-lint, test, web-test and build. Run before every
+  commit.
 
 ## Testing policy
 
