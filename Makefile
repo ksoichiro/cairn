@@ -3,9 +3,11 @@ PREFIX  ?= $(HOME)/.local
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/ksoichiro/cairn/internal/version.Version=$(VERSION)
 
-.PHONY: build install test lint ci clean
+.PHONY: build install test lint ci clean web web-deps web-test web-lint
 
-build:
+# The web UI is embedded at build time, so build (and install, through it)
+# rebuilds it first or the binary serves whatever internal/webui/dist held.
+build: web
 	go build -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/cairn
 
 install: build
@@ -26,7 +28,20 @@ lint:
 	fi
 	go vet ./...
 
-ci: lint test build
+web-deps:
+	cd web && pnpm install --frozen-lockfile
+
+web: web-deps
+	cd web && pnpm build
+
+web-test: web-deps
+	cd web && pnpm test
+
+web-lint: web-deps
+	cd web && pnpm lint
+
+ci: lint web-lint test web-test build
 
 clean:
 	rm -rf bin
+	find internal/webui/dist -mindepth 1 ! -name .gitkeep -delete

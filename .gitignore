@@ -1,1 +1,5 @@
 /bin/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
+/web/node_modules/
+/web/coverage/

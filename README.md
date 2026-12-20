@@ -8,7 +8,7 @@ instances. It offers three front ends built on one core:
 - MCP server, so AI agents can work with your instances
 
 Status: early development. The CLI can list instances and installed mods, and launch and stop instances.
-The Web UI and the MCP server are not there yet.
+The Web UI lists, filters, launches and stops instances. The MCP server is not there yet.
 
 ## Usage
 
@@ -56,11 +56,31 @@ An archive with multiple mod declarations can have several rows; if metadata is
 unavailable, the filename and enabled state are still listed. JSON output is an
 array with `filename`, `modId`, `version`, and `enabled` fields.
 
+## Web UI
+
+```sh
+cairn serve              # http://127.0.0.1:3840/
+cairn serve --port 4000  # another port (0 picks a free one)
+```
+
+Open the printed URL in a browser. The page shows every instance in one
+table: name, group, Minecraft version, loader, number of enabled mods, last
+launch and whether it is running, last launched first. Click a column header
+to sort by it, and click it again to reverse. Filter by part of the name or
+ID, loader, Minecraft version (`1.20` also matches 1.20.x), group, or running
+instances only. Each row has a Launch or Stop button that does the same as
+`cairn launch` and `cairn stop`. The running state refreshes every five
+seconds.
+
+The server listens on 127.0.0.1 only and refuses requests whose `Host` is
+not a loopback name, so other machines and other web sites cannot reach it.
+`--prism-dir` and `CAIRN_PRISM_DIR` work as for the other commands.
+
 ## Requirements
 
 - macOS
 - Prism Launcher 12.x
-- Go (version in `go.mod`) to build from source
+- Go (version in `go.mod`), Node.js 22 or later and pnpm to build from source
 
 ## Build
 
@@ -86,8 +106,14 @@ make install PREFIX=/usr/local
 ## Development
 
 ```sh
-make ci   # gofmt check, go vet, tests, build
+make ci   # gofmt check, go vet, web UI lint, tests, build
 ```
+
+The web UI source is in `web/` (React, TypeScript, Vite). `make build`
+builds it into `internal/webui/dist`, which the binary embeds. To work on it
+with live reload, run `cairn serve` and, in another terminal,
+`cd web && pnpm dev`. The dev server on http://127.0.0.1:5173/ forwards API
+calls to `cairn serve`.
 
 ## License
 

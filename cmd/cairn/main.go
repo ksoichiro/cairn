@@ -24,6 +24,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return runOperation(args[0], args[1:], stdout, stderr)
 		case "mods":
 			return runMods(args[1:], stdout, stderr)
+		case "serve":
+			return runServe(args[1:], stdout, stderr)
 		default:
 			fmt.Fprintf(stderr, "cairn: unknown command %q\n", args[0])
 			usage(stderr)
@@ -59,6 +61,7 @@ Commands:
   mods    list installed mods for an instance
   launch  launch an instance
   stop    stop an instance
+  serve   serve the web UI on 127.0.0.1
 
 Flags:
   -version    print version and exit
