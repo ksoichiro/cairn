@@ -17,6 +17,10 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("cairn", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: cairn [--version] | cairn mods <instance ID> [--json]")
+		fs.PrintDefaults()
+	}
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -28,6 +32,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *showVersion {
 		fmt.Fprintf(stdout, "cairn %s\n", version.Version)
 		return 0
+	}
+
+	if fs.Arg(0) == "mods" {
+		return runMods(fs.Args()[1:], stdout, stderr)
 	}
 
 	fs.Usage()

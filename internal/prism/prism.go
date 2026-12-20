@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -254,16 +253,14 @@ func countMods(dir string) (enabled, disabled int) {
 		if e.IsDir() {
 			continue
 		}
-		name := strings.ToLower(e.Name())
-		off := strings.HasSuffix(name, ".disabled")
-		name = strings.TrimSuffix(name, ".disabled")
-		switch filepath.Ext(name) {
-		case ".jar", ".zip", ".litemod":
-			if off {
-				disabled++
-			} else {
-				enabled++
-			}
+		on, ok := modFileState(e.Name())
+		if !ok {
+			continue
+		}
+		if on {
+			enabled++
+		} else {
+			disabled++
 		}
 	}
 	return enabled, disabled
