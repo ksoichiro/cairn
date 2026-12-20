@@ -20,6 +20,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		switch args[0] {
 		case "list":
 			return runList(args[1:], stdout, stderr)
+		case "mods":
+			return runMods(args[1:], stdout, stderr)
 		default:
 			fmt.Fprintf(stderr, "cairn: unknown command %q\n", args[0])
 			usage(stderr)
@@ -52,6 +54,7 @@ func usage(w io.Writer) {
 
 Commands:
   list    list Prism Launcher instances
+  mods    list installed mods for an instance
 
 Flags:
   -version    print version and exit

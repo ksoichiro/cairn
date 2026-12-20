@@ -7,8 +7,8 @@ instances. It offers three front ends built on one core:
 - Local Web UI served by the same binary
 - MCP server, so AI agents can work with your instances
 
-Status: early development. The CLI can list instances. The Web UI and the
-MCP server are not there yet.
+Status: early development. The CLI can list instances and installed mods.
+The Web UI and the MCP server are not there yet.
 
 ## Usage
 
@@ -27,6 +27,21 @@ run while Prism is open.
 
 Cairn reads `~/Library/Application Support/PrismLauncher` by default. Use
 `--prism-dir` or `CAIRN_PRISM_DIR` to point it at another data directory.
+
+## List installed mods
+
+```sh
+./bin/cairn mods 'My Instance'
+./bin/cairn mods 'My Instance' --json
+```
+
+Use the instance folder name as the ID (not its display name).
+
+The listing is read-only. It shows each archive's filename, mod ID, version,
+and whether it is enabled. Files ending in `.disabled` are listed as disabled.
+An archive with multiple mod declarations can have several rows; if metadata is
+unavailable, the filename and enabled state are still listed. JSON output is an
+array with `filename`, `modId`, `version`, and `enabled` fields.
 
 ## Requirements
 
