@@ -56,6 +56,20 @@ make build
 ./bin/cairn --version
 ```
 
+## Install
+
+```sh
+make install
+cairn --version
+```
+
+This installs `cairn` to `~/.local/bin`. Add that directory to your `PATH`
+if it is not already there. To install elsewhere, set `PREFIX`, for example:
+
+```sh
+make install PREFIX=/usr/local
+```
+
 ## Development
 
 ```sh
