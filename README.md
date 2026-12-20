@@ -27,3 +27,7 @@ make build
 ```sh
 make ci   # gofmt check, go vet, tests, build
 ```
+
+## License
+
+[MIT](LICENSE)
