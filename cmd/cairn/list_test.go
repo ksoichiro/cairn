@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ksoichiro/cairn/internal/prism"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -37,6 +39,9 @@ func newDataDir(t *testing.T) string {
 
 func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
+	previous := runningInstances
+	runningInstances = func([]prism.Instance) (map[string]bool, error) { return map[string]bool{}, nil }
+	t.Cleanup(func() { runningInstances = previous })
 	var out, errOut bytes.Buffer
 	code = run(args, &out, &errOut)
 	return code, out.String(), errOut.String()
@@ -52,7 +57,7 @@ func TestListTable(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("got %d lines, want header + 2:\n%s", len(lines), out)
 	}
-	if f := strings.Fields(lines[0]); strings.Join(f, " ") != "ID GROUP MC LOADER MODS LAST LAUNCH" {
+	if f := strings.Fields(lines[0]); strings.Join(f, " ") != "ID GROUP MC LOADER MODS LAST LAUNCH RUNNING" {
 		t.Errorf("header = %q", lines[0])
 	}
 	// Default order is last launch first; "van" was never launched.
@@ -61,7 +66,7 @@ func TestListTable(t *testing.T) {
 		fab[3] != "fabric" || fab[4] != "0.16.9" || fab[5] != "2" {
 		t.Errorf("fab row = %q", lines[1])
 	}
-	if got := strings.Fields(lines[2]); strings.Join(got, " ") != "van - 1.20.1 vanilla 0 -" {
+	if got := strings.Fields(lines[2]); strings.Join(got, " ") != "van - 1.20.1 vanilla 0 - false" {
 		t.Errorf("van row = %q", lines[2])
 	}
 }
