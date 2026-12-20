@@ -1,5 +1,6 @@
-// Package prism reads Prism Launcher data (instances, groups, components).
-// It never writes to the Prism data directory.
+// Package prism reads Prism Launcher data (instances, groups, components)
+// and writes only what instance creation and mod add/remove need: a new
+// instance folder and files in an instance's mods folder.
 package prism
 
 import (
