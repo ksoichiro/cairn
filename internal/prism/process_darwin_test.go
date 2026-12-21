@@ -1,6 +1,7 @@
 package prism
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,5 +93,39 @@ func TestSameGameTreatsZombieAsGone(t *testing.T) {
 	ok, err := sameGame(p, t.TempDir())
 	if err != nil || ok {
 		t.Errorf("sameGame(zombie) = %t, %v; want false, nil", ok, err)
+	}
+}
+
+// kern.procargs2 can fail with EINVAL while a process exits but is not a
+// zombie yet; waitGone must keep polling instead of failing.
+func TestWaitGoneRetriesEINVAL(t *testing.T) {
+	results := []error{syscall.EINVAL, syscall.EINVAL, nil}
+	calls := 0
+	check := func() (bool, error) {
+		err := results[calls]
+		calls++
+		return false, err
+	}
+	gone, err := waitGone(check, time.Millisecond, time.Second)
+	if err != nil || !gone {
+		t.Errorf("waitGone = %t, %v; want true, nil", gone, err)
+	}
+	if calls != 3 {
+		t.Errorf("check called %d times, want 3", calls)
+	}
+}
+
+func TestWaitGoneTimesOutWhileEINVAL(t *testing.T) {
+	check := func() (bool, error) { return false, syscall.EINVAL }
+	gone, err := waitGone(check, time.Millisecond, 20*time.Millisecond)
+	if err != nil || gone {
+		t.Errorf("waitGone = %t, %v; want false, nil", gone, err)
+	}
+}
+
+func TestWaitGoneReturnsOtherErrors(t *testing.T) {
+	check := func() (bool, error) { return false, syscall.EPERM }
+	if _, err := waitGone(check, time.Millisecond, time.Second); !errors.Is(err, syscall.EPERM) {
+		t.Errorf("waitGone error = %v, want EPERM", err)
 	}
 }
