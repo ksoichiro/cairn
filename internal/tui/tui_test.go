@@ -359,3 +359,11 @@ func TestViewAlignsWideNames(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminalFrameErasesEachLine(t *testing.T) {
+	got := terminalFrame("a\nb")
+	want := "\x1b[Ha\x1b[K\r\nb\x1b[K\x1b[J"
+	if got != want {
+		t.Errorf("terminalFrame = %q, want %q", got, want)
+	}
+}
