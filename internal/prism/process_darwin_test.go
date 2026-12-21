@@ -2,9 +2,13 @@ package prism
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestMatchesGame(t *testing.T) {
@@ -55,4 +59,38 @@ func TestLaunchPassesInstanceAndDataDir(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("launcher did not receive expected arguments")
+}
+
+// A stopped game lingers as a zombie until its parent reaps it; sameGame
+// must report it gone instead of failing on kern.procargs2.
+func TestSameGameTreatsZombieAsGone(t *testing.T) {
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Wait() }()
+	pid := cmd.Process.Pid
+	infos, err := unix.SysctlKinfoProcSlice("kern.proc.pid", pid)
+	if err != nil || len(infos) == 0 {
+		t.Fatalf("read process: %v", err)
+	}
+	p := gameProcess{pid, infos[0].Proc.P_starttime}
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		infos, err = unix.SysctlKinfoProcSlice("kern.proc.pid", pid)
+		if err == nil && len(infos) > 0 && infos[0].Proc.P_stat == szomb {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("child did not become a zombie")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	ok, err := sameGame(p, t.TempDir())
+	if err != nil || ok {
+		t.Errorf("sameGame(zombie) = %t, %v; want false, nil", ok, err)
+	}
 }
