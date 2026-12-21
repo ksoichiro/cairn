@@ -35,8 +35,11 @@ cairn stop "My Instance"
 ```
 
 Launch requests an instance from Prism Launcher without the `--show-window`
-flag. A successful command means the launcher process started, not that the
-game finished starting. Prism handles subsequent launch errors. Stop sends SIGTERM to
+flag, then waits up to 30 seconds for a new game process of that instance.
+`cairn launch` exits 0 once the process appears, which does not mean the game
+finished loading. If none appears, it prints an error to stderr and exits 1,
+because Prism does not report launch failures to the CLI. The Web UI, TUI and
+MCP launch do not wait. Stop sends SIGTERM to
 the matching game process and sends SIGKILL if it is still running after ten
 seconds. Forced termination may leave world data unsaved. Running detection
 uses the Prism Java launcher arguments and can miss other launch methods.
