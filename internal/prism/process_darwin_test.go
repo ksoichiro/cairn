@@ -129,3 +129,40 @@ func TestWaitGoneReturnsOtherErrors(t *testing.T) {
 		t.Errorf("waitGone error = %v, want EPERM", err)
 	}
 }
+
+func TestHasNewGame(t *testing.T) {
+	old := gameProcess{pid: 10, started: unix.Timeval{Sec: 100}}
+	reused := gameProcess{pid: 10, started: unix.Timeval{Sec: 200}}
+	cases := []struct {
+		name          string
+		before, after []gameProcess
+		want          bool
+	}{
+		{"none", nil, nil, false},
+		{"already running", []gameProcess{old}, []gameProcess{old}, false},
+		{"new pid", []gameProcess{old}, []gameProcess{old, {pid: 11}}, true},
+		{"reused pid", []gameProcess{old}, []gameProcess{reused}, true},
+		{"first game", nil, []gameProcess{old}, true},
+	}
+	for _, tc := range cases {
+		if got := hasNewGame(tc.before, tc.after); got != tc.want {
+			t.Errorf("%s: hasNewGame = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestWaitAppear(t *testing.T) {
+	calls := 0
+	ok, err := waitAppear(func() (bool, error) { calls++; return calls == 3, nil }, time.Millisecond, time.Second)
+	if err != nil || !ok || calls != 3 {
+		t.Fatalf("ok=%t err=%v calls=%d", ok, err, calls)
+	}
+	ok, err = waitAppear(func() (bool, error) { return false, nil }, time.Millisecond, 20*time.Millisecond)
+	if err != nil || ok {
+		t.Fatalf("timeout: ok=%t err=%v", ok, err)
+	}
+	want := errors.New("boom")
+	if _, err = waitAppear(func() (bool, error) { return false, want }, time.Millisecond, time.Second); err != want {
+		t.Fatalf("err = %v, want %v", err, want)
+	}
+}

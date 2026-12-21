@@ -135,6 +135,79 @@ func Launch(dataDir, id string) error {
 	return cmd.Process.Release()
 }
 
+const (
+	launchPollInterval = 500 * time.Millisecond
+	launchTimeout      = 30 * time.Second
+)
+
+// hasNewGame reports whether after holds a process that was not in before.
+// The start time is compared too, so a reused pid does not hide a new game.
+func hasNewGame(before, after []gameProcess) bool {
+	for _, a := range after {
+		seen := false
+		for _, b := range before {
+			if a == b {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			return true
+		}
+	}
+	return false
+}
+
+// LaunchAndWait requests a launch, then waits for a new game process of the
+// instance. Prism reports no launch result to the CLI, so the process is the
+// only signal. It returns ErrLaunchNotConfirmed when none appears in time.
+func LaunchAndWait(dataDir, id string) error {
+	inst, err := GetInstance(dataDir, id)
+	if err != nil {
+		return err
+	}
+	// Snapshot first so a game that was already running is not counted.
+	before, err := findGames([]Instance{inst})
+	if err != nil {
+		return err
+	}
+	if err := Launch(dataDir, id); err != nil {
+		return err
+	}
+	appeared, err := waitAppear(func() (bool, error) {
+		after, err := findGames([]Instance{inst})
+		if err != nil {
+			return false, err
+		}
+		return hasNewGame(before[id], after[id]), nil
+	}, launchPollInterval, launchTimeout)
+	if err != nil {
+		return err
+	}
+	if !appeared {
+		return ErrLaunchNotConfirmed
+	}
+	return nil
+}
+
+// waitAppear polls check until it reports true or timeout passes.
+func waitAppear(check func() (bool, error), interval, timeout time.Duration) (bool, error) {
+	deadline := time.Now().Add(timeout)
+	for {
+		time.Sleep(interval)
+		ok, err := check()
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			return true, nil
+		}
+		if !time.Now().Before(deadline) {
+			return false, nil
+		}
+	}
+}
+
 func sameGame(p gameProcess, dir string) (bool, error) {
 	infos, err := unix.SysctlKinfoProcSlice("kern.proc.pid", p.pid)
 	if errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.ENOENT) {

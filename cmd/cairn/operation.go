@@ -27,7 +27,7 @@ func runOperation(operation string, args []string, stdout, stderr io.Writer) int
 	dataDir, err := prism.ResolveDataDir(*dir)
 	if err == nil {
 		if operation == "launch" {
-			err = prism.Launch(dataDir, ids[0])
+			err = prism.LaunchAndWait(dataDir, ids[0])
 		} else {
 			err = prism.Stop(dataDir, ids[0])
 		}
@@ -37,7 +37,7 @@ func runOperation(operation string, args []string, stdout, stderr io.Writer) int
 		return 1
 	}
 	if operation == "launch" {
-		fmt.Fprintf(stdout, "Launch requested: %s\n", ids[0])
+		fmt.Fprintf(stdout, "Launched: %s\n", ids[0])
 	} else {
 		fmt.Fprintf(stdout, "Stopped: %s\n", ids[0])
 	}
