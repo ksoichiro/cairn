@@ -7,8 +7,8 @@ instances. It offers three front ends built on one core:
 - Local Web UI served by the same binary
 - MCP server, so AI agents can work with your instances
 
-Status: early development. The CLI can list instances and installed mods, and launch and stop instances.
-The Web UI and the terminal UI list, filter, launch and stop instances. The MCP server is not there yet.
+Status: early development. The CLI can list instances and installed mods, create instances, add and remove mods, and launch and stop instances.
+The Web UI and the terminal UI list, filter, launch and stop instances. The MCP server lists instances and mods, and launches and stops instances.
 
 ## Usage
 
@@ -56,6 +56,27 @@ An archive with multiple mod declarations can have several rows; if metadata is
 unavailable, the filename and enabled state are still listed. JSON output is an
 array with `filename`, `modId`, `version`, and `enabled` fields.
 
+## Create an instance and change its mods
+
+```sh
+cairn create --mc 1.21.1 --loader fabric --loader-version 0.16.5 "My Pack"
+cairn mods add "My Pack" ./example.jar        # a local archive
+cairn mods add "My Pack" modrinth:sodium      # newest release from Modrinth
+cairn mods remove "My Pack" example.jar       # file name as `cairn mods` shows it
+```
+
+`create` writes the instance folder directly (`instance.cfg`, `mmc-pack.json`
+and an empty `minecraft/mods`). Without `--loader` the instance is vanilla.
+`--loader-version` is required with a loader, and cairn does not look it up.
+Prism picks up a new instance and changed mods while it runs, and on its next
+start otherwise. An existing instance is never overwritten.
+
+`mods add` and `mods remove` work on any instance, not only ones cairn made.
+Modrinth picks the newest release that matches the instance's Minecraft version
+and loader (a pre-release if there is no release), verifies the SHA-512 hash,
+and does not install dependencies. An existing file of the same name is never
+replaced. CurseForge is not supported yet.
+
 ## Web UI
 
 ```sh
@@ -100,6 +121,27 @@ reloads it every three seconds. Keys:
 
 It needs an interactive terminal. `--prism-dir` and `CAIRN_PRISM_DIR` work as
 for the other commands.
+
+## MCP server
+
+```sh
+cairn mcp                          # speaks MCP over stdin and stdout
+claude mcp add cairn -- cairn mcp  # example: register it in Claude Code
+```
+
+Tools:
+
+| Tool | What it does |
+| --- | --- |
+| `list_instances` | Same as `cairn list`: filter by `name`, `loader`, `mc`, `group`, and `sort`. |
+| `list_mods` | Same as `cairn mods` for one `instance`. |
+| `launch_instance` | Same as `cairn launch`. |
+| `stop_instance` | Same as `cairn stop`. |
+
+Only stdio is supported, so the server runs as a child of the client and no
+port is opened. The tools never write to an instance folder: mods and
+instance settings stay as they are. `--prism-dir` and `CAIRN_PRISM_DIR` work
+as for the other commands.
 
 ## Requirements
 
