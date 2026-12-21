@@ -14,6 +14,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// szomb is SZOMB from <sys/proc.h>: the process exited but was not reaped.
+// golang.org/x/sys/unix does not define it.
+const szomb = 5
+
 type gameProcess struct {
 	pid     int
 	started unix.Timeval
@@ -140,6 +144,11 @@ func sameGame(p gameProcess, dir string) (bool, error) {
 		return false, err
 	}
 	if len(infos) == 0 || infos[0].Proc.P_starttime != p.started {
+		return false, nil
+	}
+	// A game that exited stays a zombie until Prism reaps it, and
+	// kern.procargs2 fails with EINVAL for zombies. It has stopped either way.
+	if infos[0].Proc.P_stat == szomb {
 		return false, nil
 	}
 	args, err := processArgs(p.pid)
