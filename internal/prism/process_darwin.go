@@ -193,23 +193,36 @@ func Stop(dataDir, id string) error {
 	if err = syscall.Kill(p.pid, syscall.SIGTERM); err != nil {
 		return err
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		time.Sleep(200 * time.Millisecond)
-		ok, err = sameGame(p, dir)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return nil
-		}
-	}
-	ok, err = sameGame(p, dir)
-	if err != nil {
+	gone, err := waitGone(func() (bool, error) { return sameGame(p, dir) }, 200*time.Millisecond, 10*time.Second)
+	if err != nil || gone {
 		return err
 	}
-	if !ok {
+	if err = syscall.Kill(p.pid, syscall.SIGKILL); errors.Is(err, syscall.ESRCH) {
 		return nil
 	}
-	return syscall.Kill(p.pid, syscall.SIGKILL)
+	return err
+}
+
+// waitGone polls check until it reports the game gone or timeout passes.
+// It reports whether the game is gone.
+func waitGone(check func() (bool, error), interval, timeout time.Duration) (bool, error) {
+	deadline := time.Now().Add(timeout)
+	for {
+		time.Sleep(interval)
+		ok, err := check()
+		// While a process exits, kern.procargs2 can fail with EINVAL before
+		// the process turns into a zombie. Treat it as still exiting.
+		if errors.Is(err, syscall.EINVAL) {
+			ok, err = true, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return true, nil
+		}
+		if !time.Now().Before(deadline) {
+			return false, nil
+		}
+	}
 }
