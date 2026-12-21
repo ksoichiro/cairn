@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/ksoichiro/cairn/internal/prism"
@@ -13,12 +14,16 @@ import (
 // modrinthClient is replaced in tests to avoid the network.
 var modrinthClient = &prism.ModrinthClient{}
 
+// curseForgeClient is replaced in tests to avoid the network. Its API key is
+// read from the environment when it is empty.
+var curseForgeClient = &prism.CurseForgeClient{}
+
 func runModsAdd(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("cairn mods add", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	prismDir := flags.String("prism-dir", "", "Prism data directory")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: cairn mods add [flags] <instance ID> <jar file | modrinth:slug>")
+		fmt.Fprintln(stderr, "Usage: cairn mods add [flags] <instance ID> <jar file | modrinth:slug | curseforge:slug>")
 		flags.PrintDefaults()
 	}
 	rest, err := parseInterspersed(flags, args)
@@ -34,13 +39,23 @@ func runModsAdd(args []string, stdout, stderr io.Writer) int {
 	}
 	dataDir, err := prism.ResolveDataDir(*prismDir)
 	if err == nil {
-		var name string
+		var names []string
 		if slug, ok := strings.CutPrefix(rest[1], "modrinth:"); ok {
-			name, err = prism.AddModrinth(context.Background(), modrinthClient, dataDir, rest[0], slug)
+			names, err = prism.AddModrinth(context.Background(), modrinthClient, dataDir, rest[0], slug)
+		} else if slug, ok := strings.CutPrefix(rest[1], "curseforge:"); ok {
+			cf := *curseForgeClient
+			if cf.APIKey == "" {
+				cf.APIKey = os.Getenv(prism.CurseForgeKeyEnv)
+			}
+			names, err = prism.AddCurseForge(context.Background(), &cf, dataDir, rest[0], slug)
 		} else {
+			var name string
 			name, err = prism.AddModFile(dataDir, rest[0], rest[1])
+			if err == nil {
+				names = []string{name}
+			}
 		}
-		if err == nil {
+		for _, name := range names {
 			fmt.Fprintf(stdout, "Added: %s\n", name)
 		}
 	}

@@ -83,3 +83,16 @@ func TestRunCreateAndModsWrite(t *testing.T) {
 		t.Errorf("create without name: %d", code)
 	}
 }
+
+func TestRunModsAddCurseForgeNeedsKey(t *testing.T) {
+	t.Setenv("CAIRN_CURSEFORGE_API_KEY", "")
+	data := t.TempDir()
+	var out, errs bytes.Buffer
+	if code := run([]string{"create", "--prism-dir", data, "--mc", "1.21.1", "--loader", "fabric", "--loader-version", "0.16.5", "Test Pack"}, &out, &errs); code != 0 {
+		t.Fatalf("create: %d %q", code, errs.String())
+	}
+	errs.Reset()
+	if code := run([]string{"mods", "add", "--prism-dir", data, "Test Pack", "curseforge:jei"}, &out, &errs); code != 1 || !strings.Contains(errs.String(), "CAIRN_CURSEFORGE_API_KEY") {
+		t.Fatalf("add: %d %q", code, errs.String())
+	}
+}

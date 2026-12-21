@@ -27,7 +27,7 @@ func runMods(args []string, stdout, stderr io.Writer) int {
 	asJSON := flags.Bool("json", false, "print mods as JSON")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: cairn mods [flags] <instance ID>")
-		fmt.Fprintln(stderr, "       cairn mods add [flags] <instance ID> <jar file | modrinth:slug>")
+		fmt.Fprintln(stderr, "       cairn mods add [flags] <instance ID> <jar file | modrinth:slug | curseforge:slug>")
 		fmt.Fprintln(stderr, "       cairn mods remove [flags] <instance ID> <filename>")
 		flags.PrintDefaults()
 	}
