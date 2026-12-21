@@ -3,12 +3,12 @@
 Cairn is a small tool to list and operate [Prism Launcher](https://prismlauncher.org/)
 instances. It offers three front ends built on one core:
 
-- CLI (`cairn`)
+- CLI (`cairn`), with a terminal UI (`cairn tui`)
 - Local Web UI served by the same binary
 - MCP server, so AI agents can work with your instances
 
 Status: early development. The CLI can list instances and installed mods, create instances, add and remove mods, and launch and stop instances.
-The Web UI lists, filters, launches and stops instances. The MCP server lists instances and mods, and launches and stops instances.
+The Web UI and the terminal UI list, filter, launch and stop instances. The MCP server lists instances and mods, and launches and stops instances.
 
 ## Usage
 
@@ -96,6 +96,31 @@ seconds.
 The server listens on 127.0.0.1 only and refuses requests whose `Host` is
 not a loopback name, so other machines and other web sites cannot reach it.
 `--prism-dir` and `CAIRN_PRISM_DIR` work as for the other commands.
+
+## Terminal UI
+
+```sh
+cairn tui
+```
+
+Shows the same table as the Web UI in the terminal (last launched first) and
+reloads it every three seconds. Keys:
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` / `j` `k`, `PgUp` `PgDn`, `g` `G` | move |
+| `Enter` | launch the selected instance |
+| `x` | stop the selected instance (the screen stays usable while it stops) |
+| `/` | filter by part of the name or ID (`Enter` keeps, `Esc` cancels) |
+| `m` | filter by Minecraft version (`1.20` also matches 1.20.x) |
+| `l` / `f` | cycle the loader / group filter |
+| `r` | show running instances only |
+| `s` / `v` | cycle the sort key (last launch, name, Minecraft version) / reverse it |
+| `c` | clear all filters |
+| `q` | quit |
+
+It needs an interactive terminal. `--prism-dir` and `CAIRN_PRISM_DIR` work as
+for the other commands.
 
 ## MCP server
 

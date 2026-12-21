@@ -28,6 +28,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return runMods(args[1:], stdout, stderr)
 		case "serve":
 			return runServe(args[1:], stdout, stderr)
+		case "tui":
+			return runTUI(args[1:], stdout, stderr)
 		case "mcp":
 			return runMCP(args[1:], stdout, stderr)
 		default:
@@ -67,6 +69,7 @@ Commands:
   launch  launch an instance
   stop    stop an instance
   serve   serve the web UI on 127.0.0.1
+  tui     browse and operate instances in the terminal
   mcp     run an MCP server on stdin and stdout
 
 Flags:
