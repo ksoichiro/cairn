@@ -23,6 +23,9 @@ func modsDir(dataDir, instanceID string) (Instance, string, error) {
 	return inst, filepath.Join(game, "mods"), nil
 }
 
+// ErrModExists is returned when a mod file of the same name is already installed.
+var ErrModExists = errors.New("mod already exists")
+
 // checkModFilename accepts a plain mod archive file name.
 func checkModFilename(name string) error {
 	if name == "" || name != filepath.Base(name) || name == "." || name == ".." || strings.ContainsAny(name, "\x00") {
@@ -71,7 +74,7 @@ func installMod(dataDir, instanceID, name string, r io.Reader) (string, error) {
 	dst := filepath.Join(dir, name)
 	for _, existing := range []string{dst, dst + ".disabled"} {
 		if _, err := os.Lstat(existing); err == nil {
-			return "", fmt.Errorf("mod %q already exists in instance %q", filepath.Base(existing), instanceID)
+			return "", fmt.Errorf("%w: %q in instance %q", ErrModExists, filepath.Base(existing), instanceID)
 		}
 	}
 	tmp, err := os.CreateTemp(dir, ".cairn-*.tmp")

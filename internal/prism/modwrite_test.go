@@ -84,9 +84,9 @@ func TestAddModrinth(t *testing.T) {
 	defer srv.Close()
 	c := &ModrinthClient{BaseURL: srv.URL}
 
-	name, err := AddModrinth(context.Background(), c, data, "inst", "sodium")
-	if err != nil || name != "sodium.jar" {
-		t.Fatalf("AddModrinth = %q, %v", name, err)
+	names, err := AddModrinth(context.Background(), c, data, "inst", "sodium")
+	if err != nil || len(names) != 1 || names[0] != "sodium.jar" {
+		t.Fatalf("AddModrinth = %q, %v", names, err)
 	}
 	if !strings.Contains(query, "fabric") || !strings.Contains(query, "1.21.1") {
 		t.Errorf("query = %q", query)
@@ -116,5 +116,47 @@ func TestAddModrinthNeedsLoader(t *testing.T) {
 	data := newModInstance(t, LoaderNone)
 	if _, err := AddModrinth(context.Background(), &ModrinthClient{BaseURL: "http://127.0.0.1:1"}, data, "inst", "x"); err == nil {
 		t.Error("vanilla instance: want error")
+	}
+}
+
+func TestAddModrinthDependencies(t *testing.T) {
+	data := newModInstance(t, LoaderFabric)
+	jar := []byte("jar")
+	sum := sha512.Sum512(jar)
+	hash := hex.EncodeToString(sum[:])
+	version := func(host, file, deps string) string {
+		return `[{"version_type":"release","dependencies":[` + deps + `],"files":[{"url":"http://` + host + `/files/` + file +
+			`","filename":"` + file + `","primary":true,"hashes":{"sha512":"` + hash + `"}}]}]`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/project/main/version":
+			w.Write([]byte(version(r.Host, "main.jar", `{"project_id":"lib","dependency_type":"required"},`+
+				`{"project_id":"opt","dependency_type":"optional"},{"project_id":"main","dependency_type":"required"}`)))
+		case "/project/lib/version":
+			// Depends back on main: the cycle must end.
+			w.Write([]byte(version(r.Host, "lib.jar", `{"project_id":"main","dependency_type":"required"}`)))
+		case "/files/main.jar", "/files/lib.jar":
+			w.Write(jar)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := &ModrinthClient{BaseURL: srv.URL}
+	names, err := AddModrinth(context.Background(), c, data, "inst", "main")
+	if err != nil || len(names) != 2 || names[0] != "main.jar" || names[1] != "lib.jar" {
+		t.Fatalf("AddModrinth = %q, %v", names, err)
+	}
+	// A dependency that is already installed is skipped, the main mod is not.
+	if err := RemoveMod(data, "inst", "main.jar"); err != nil {
+		t.Fatal(err)
+	}
+	names, err = AddModrinth(context.Background(), c, data, "inst", "main")
+	if err != nil || len(names) != 1 || names[0] != "main.jar" {
+		t.Fatalf("second AddModrinth = %q, %v", names, err)
+	}
+	if _, err := AddModrinth(context.Background(), c, data, "inst", "main"); err == nil {
+		t.Error("main mod already installed: want error")
 	}
 }

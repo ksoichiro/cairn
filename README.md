@@ -62,6 +62,7 @@ array with `filename`, `modId`, `version`, and `enabled` fields.
 cairn create --mc 1.21.1 --loader fabric --loader-version 0.16.5 "My Pack"
 cairn mods add "My Pack" ./example.jar        # a local archive
 cairn mods add "My Pack" modrinth:sodium      # newest release from Modrinth
+cairn mods add "My Pack" curseforge:jei       # newest release from CurseForge
 cairn mods remove "My Pack" example.jar       # file name as `cairn mods` shows it
 ```
 
@@ -72,10 +73,18 @@ Prism picks up a new instance and changed mods while it runs, and on its next
 start otherwise. An existing instance is never overwritten.
 
 `mods add` and `mods remove` work on any instance, not only ones cairn made.
-Modrinth picks the newest release that matches the instance's Minecraft version
-and loader (a pre-release if there is no release), verifies the SHA-512 hash,
-and does not install dependencies. An existing file of the same name is never
-replaced. CurseForge is not supported yet.
+Modrinth and CurseForge pick the newest release that matches the instance's
+Minecraft version and loader (a pre-release if there is no release), verify the
+file hash (SHA-512 on Modrinth, SHA-1 on CurseForge), and also install the
+mod's required dependencies. An existing file of the same name is never
+replaced, and an already installed dependency is skipped. Optional
+dependencies are not installed.
+
+`curseforge:` takes a slug or a numeric mod ID and needs an API key from the
+[CurseForge console](https://console.curseforge.com/) in the
+`CAIRN_CURSEFORGE_API_KEY` environment variable. A mod whose author disallows
+downloads through the API cannot be fetched: download it from the CurseForge
+site and add the local file.
 
 ## Web UI
 
