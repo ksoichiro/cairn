@@ -101,12 +101,17 @@ func Run(dataDir string, ops Ops, in *os.File, out io.Writer) error {
 		}
 	}()
 
-	// Raw mode turns off output post-processing, so "\n" alone would not
-	// return to column 0.
-	render := func(frame string) {
-		fmt.Fprint(out, "\x1b[H"+strings.ReplaceAll(frame, "\n", "\r\n")+"\x1b[J")
-	}
+	render := func(frame string) { fmt.Fprint(out, terminalFrame(frame)) }
 	return loop(dataDir, ops, events, send, func() (int, int) { return termSize(fd) }, render, RefreshInterval)
+}
+
+// terminalFrame turns a rendered screen into the bytes that repaint it over
+// the previous one. Raw mode turns off output post-processing, so "\n" alone
+// would not return to column 0. Every line also erases to its end: the
+// previous frame may have drawn more there (the full-width highlight of the
+// row the cursor just left), and lines are written without trailing padding.
+func terminalFrame(frame string) string {
+	return "\x1b[H" + strings.ReplaceAll(frame, "\n", "\x1b[K\r\n") + "\x1b[K\x1b[J"
 }
 
 // loop is the event loop: it applies events to the model, runs launches,
