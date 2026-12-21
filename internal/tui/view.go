@@ -3,7 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
+	"unicode"
 
 	"github.com/ksoichiro/cairn/internal/prism"
 )
@@ -130,12 +130,12 @@ func (m *model) columns(w int) columns {
 	caps := columns{40, 16, 8, 20, 4, 16, 12}
 	var c columns
 	for i, h := range []string{"NAME", "GROUP", "MC", "LOADER", "MODS", "LAST LAUNCH", "STATE"} {
-		c[i] = runeLen(h)
+		c[i] = visibleLen(h)
 	}
 	for _, inst := range m.visible {
 		for i, s := range []string{inst.Name, orDash(inst.Group), orDash(inst.MinecraftVersion),
 			loaderLabel(inst), fmt.Sprint(inst.ModCount), lastLaunchLabel(inst.LastLaunch), m.state(inst)} {
-			c[i] = max(c[i], runeLen(s))
+			c[i] = max(c[i], visibleLen(s))
 		}
 	}
 	for i := range c {
@@ -159,21 +159,32 @@ func (c columns) format(cells ...string) string {
 	return strings.TrimRight(strings.Join(parts, "  "), " ")
 }
 
-func runeLen(s string) int { return utf8.RuneCountInString(s) }
-
-// fit shortens s to at most w runes, ending with "…" when it cuts.
+// fit shortens s to at most w cells, ending with "…" when it cuts.
 func fit(s string, w int) string {
-	if runeLen(s) <= w {
+	if visibleLen(s) <= w {
 		return s
 	}
-	r := []rune(s)
+	limit := w - 1 // room for "…"
 	if w <= 1 {
-		return string(r[:max(w, 0)])
+		limit = max(w, 0)
 	}
-	return string(r[:w-1]) + "…"
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		cw := cellWidth(r)
+		if n+cw > limit {
+			break
+		}
+		b.WriteRune(r)
+		n += cw
+	}
+	if w > 1 {
+		b.WriteString("…")
+	}
+	return b.String()
 }
 
-// pad right-pads s with spaces to w runes, ignoring escape sequences.
+// pad right-pads s with spaces to w cells, ignoring escape sequences.
 func pad(s string, w int) string {
 	n := visibleLen(s)
 	if n >= w {
@@ -182,6 +193,8 @@ func pad(s string, w int) string {
 	return s + strings.Repeat(" ", w-n)
 }
 
+// visibleLen counts the terminal cells s occupies, skipping SGR escape
+// sequences.
 func visibleLen(s string) int {
 	n, esc := 0, false
 	for _, r := range s {
@@ -193,10 +206,52 @@ func visibleLen(s string) int {
 		case r == 0x1b:
 			esc = true
 		default:
-			n++
+			n += cellWidth(r)
 		}
 	}
 	return n
+}
+
+// wideRanges lists the East Asian Wide and Fullwidth blocks (and the common
+// emoji blocks) that terminals draw two cells wide. Ambiguous-width runes
+// such as "…" and "●" stay one cell, as in the default macOS terminals.
+var wideRanges = [][2]rune{
+	{0x1100, 0x115F},   // Hangul Jamo initials
+	{0x2E80, 0x303E},   // CJK radicals, symbols and punctuation
+	{0x3041, 0x33FF},   // Hiragana, Katakana, CJK compatibility
+	{0x3400, 0x4DBF},   // CJK Extension A
+	{0x4E00, 0x9FFF},   // CJK Unified Ideographs
+	{0xA000, 0xA4CF},   // Yi
+	{0xA960, 0xA97F},   // Hangul Jamo Extended-A
+	{0xAC00, 0xD7A3},   // Hangul syllables
+	{0xF900, 0xFAFF},   // CJK compatibility ideographs
+	{0xFE10, 0xFE19},   // vertical forms
+	{0xFE30, 0xFE6F},   // CJK compatibility and small forms
+	{0xFF00, 0xFF60},   // fullwidth forms
+	{0xFFE0, 0xFFE6},   // fullwidth signs
+	{0x1F300, 0x1F64F}, // pictographs, emoticons
+	{0x1F900, 0x1F9FF}, // supplemental pictographs
+	{0x20000, 0x2FFFD}, // CJK Extensions B-F
+	{0x30000, 0x3FFFD}, // CJK Extension G and later
+}
+
+// cellWidth is the number of terminal cells r occupies.
+func cellWidth(r rune) int {
+	switch {
+	case r == 0x200B || r == 0x200D || (r >= 0xFE00 && r <= 0xFE0F):
+		return 0 // zero-width space/joiner, variation selectors
+	case unicode.In(r, unicode.Mn, unicode.Me):
+		return 0 // combining marks
+	}
+	for _, rg := range wideRanges {
+		if r < rg[0] {
+			break
+		}
+		if r <= rg[1] {
+			return 2
+		}
+	}
+	return 1
 }
 
 func loaderLabel(inst prism.Instance) string {

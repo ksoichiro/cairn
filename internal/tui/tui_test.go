@@ -285,3 +285,77 @@ func TestLoopStopDoesNotBlockScreen(t *testing.T) {
 		t.Errorf("stopped = %v", f.stopped)
 	}
 }
+
+func TestCellWidth(t *testing.T) {
+	for s, want := range map[string]int{
+		"abc":              3,
+		"日本語":              6,
+		"ｱｲｳ":              3, // halfwidth katakana
+		"ＡＢ":               4, // fullwidth latin
+		"한글":               4,
+		"が":                2, // precomposed
+		"か\u3099":          2, // base + combining dakuten
+		"… ●":              3,
+		"\x1b[1m名前\x1b[0m": 4,
+	} {
+		if got := visibleLen(s); got != want {
+			t.Errorf("visibleLen(%q) = %d, want %d", s, got, want)
+		}
+	}
+}
+
+func TestFitAndPadUseCells(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		w    int
+		want string
+	}{
+		{"日本語パック", 12, "日本語パック"},
+		{"日本語パック", 7, "日本語…"},
+		{"日本語パック", 6, "日本…"}, // a wide rune never straddles the edge
+		{"日本", 1, ""},
+		{"a日本", 1, "a"},
+	} {
+		got := fit(c.in, c.w)
+		if got != c.want {
+			t.Errorf("fit(%q, %d) = %q, want %q", c.in, c.w, got, c.want)
+		}
+		if visibleLen(got) > c.w {
+			t.Errorf("fit(%q, %d) is %d cells", c.in, c.w, visibleLen(got))
+		}
+	}
+	if got := pad("日本", 6); got != "日本  " {
+		t.Errorf("pad = %q", got)
+	}
+}
+
+func TestViewAlignsWideNames(t *testing.T) {
+	m := newModel()
+	m.setInstances([]prism.Instance{
+		{ID: "a", Name: "Plain Pack", Group: "Fun", MinecraftVersion: "1.20.1"},
+		{ID: "b", Name: "日本語のパック", Group: "遊び", MinecraftVersion: "1.20.1"},
+	})
+	for _, w := range []int{100, 30} {
+		lines := strings.Split(m.view(w, 10), "\n")
+		col := -1
+		for _, l := range lines[2:5] { // header and the two rows
+			i := strings.Index(l, "1.20.1")
+			if i < 0 {
+				i = strings.Index(l, "MC")
+			}
+			if i < 0 {
+				t.Fatalf("w=%d: no MC column in %q", w, l)
+			}
+			c := visibleLen(l[:i])
+			if col >= 0 && c != col {
+				t.Errorf("w=%d: MC column at cell %d, want %d:\n%s", w, c, col, strings.Join(lines, "\n"))
+			}
+			col = c
+		}
+		for _, l := range lines {
+			if n := visibleLen(l); n > w {
+				t.Errorf("w=%d: line of %d cells: %q", w, n, l)
+			}
+		}
+	}
+}
