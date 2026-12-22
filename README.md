@@ -69,13 +69,19 @@ cairn mods add "My Pack" curseforge:jei       # newest release from CurseForge
 cairn mods remove "My Pack" example.jar       # file name as `cairn mods` shows it
 ```
 
-`create` writes the instance folder directly (`instance.cfg`, `mmc-pack.json`
-and an empty `minecraft/mods`). Without `--loader` the instance is vanilla.
+`create` writes the instance folder directly (`instance.cfg`, `mmc-pack.json`,
+an empty `minecraft/mods`, and `.cairn.json`, which marks the instance as made
+by cairn). Without `--loader` the instance is vanilla.
 `--loader-version` is required with a loader, and cairn does not look it up.
 Prism picks up a new instance and changed mods while it runs, and on its next
 start otherwise. An existing instance is never overwritten.
 
-`mods add` and `mods remove` work on any instance, not only ones cairn made.
+`mods add` and `mods remove` work only on instances made by `cairn create`,
+that is, those with a `.cairn.json` file in the instance folder. For any other
+instance they print an error and change nothing. This includes instances that
+an older cairn created without the file: create them again with `cairn create`
+to change their mods with cairn.
+
 Modrinth and CurseForge pick the newest release that matches the instance's
 Minecraft version and loader (a pre-release if there is no release), verify the
 file hash (SHA-512 on Modrinth, SHA-1 on CurseForge), and also install the

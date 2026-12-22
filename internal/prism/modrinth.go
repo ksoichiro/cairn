@@ -109,7 +109,7 @@ func addModrinth(ctx context.Context, c *ModrinthClient, dataDir, instanceID, pr
 // installModrinth installs the newest matching release of project and returns
 // the file name with the project IDs of its required dependencies.
 func installModrinth(ctx context.Context, c *ModrinthClient, dataDir, instanceID, project string) (string, []string, error) {
-	inst, err := GetInstance(dataDir, instanceID)
+	inst, err := managedInstance(dataDir, instanceID)
 	if err != nil {
 		return "", nil, err
 	}

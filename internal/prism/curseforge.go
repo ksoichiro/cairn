@@ -128,6 +128,10 @@ func curseForgeLoaderType(l Loader) int {
 // returns the installed file names: the mod first, then its required
 // dependencies. On error the names installed so far are still returned.
 func AddCurseForge(ctx context.Context, c *CurseForgeClient, dataDir, instanceID, mod string) ([]string, error) {
+	// Resolving a slug already uses the network, so check the instance first.
+	if _, err := managedInstance(dataDir, instanceID); err != nil {
+		return nil, err
+	}
 	id, err := c.resolveMod(ctx, mod)
 	if err != nil {
 		return nil, err
@@ -183,7 +187,7 @@ func addCurseForge(ctx context.Context, c *CurseForgeClient, dataDir, instanceID
 }
 
 func installCurseForge(ctx context.Context, c *CurseForgeClient, dataDir, instanceID string, id int, label string) (string, []int, error) {
-	inst, err := GetInstance(dataDir, instanceID)
+	inst, err := managedInstance(dataDir, instanceID)
 	if err != nil {
 		return "", nil, err
 	}

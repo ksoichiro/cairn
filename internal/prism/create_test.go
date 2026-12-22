@@ -27,6 +27,9 @@ func TestCreateInstance(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(inst.Dir, "minecraft", "mods")); err != nil || !fi.IsDir() {
 		t.Errorf("mods folder missing: %v", err)
 	}
+	if fi, err := os.Stat(filepath.Join(inst.Dir, markerFile)); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf("marker file missing: %v", err)
+	}
 	// Listed like any other instance.
 	list, err := ListInstances(data)
 	if err != nil || len(list) != 1 {

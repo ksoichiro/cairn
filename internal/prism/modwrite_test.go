@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha512"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -158,5 +159,49 @@ func TestAddModrinthDependencies(t *testing.T) {
 	}
 	if _, err := AddModrinth(context.Background(), c, data, "inst", "main"); err == nil {
 		t.Error("main mod already installed: want error")
+	}
+}
+
+func TestModChangesNeedMarker(t *testing.T) {
+	data := newModInstance(t, LoaderFabric)
+	dir := filepath.Join(data, "instances", "inst")
+	if err := os.Remove(filepath.Join(dir, markerFile)); err != nil {
+		t.Fatal(err)
+	}
+	mods := filepath.Join(dir, "minecraft", "mods")
+	putModFixture(t, filepath.Join(mods, "old.jar"), []byte("jar"))
+	src := filepath.Join(t.TempDir(), "new.jar")
+	putModFixture(t, src, []byte("jar"))
+
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+
+	for name, change := range map[string]func() error{
+		"AddModFile": func() error { _, err := AddModFile(data, "inst", src); return err },
+		"AddModrinth": func() error {
+			_, err := AddModrinth(ctx, &ModrinthClient{BaseURL: srv.URL}, data, "inst", "sodium")
+			return err
+		},
+		"AddCurseForge": func() error {
+			_, err := AddCurseForge(ctx, &CurseForgeClient{BaseURL: srv.URL, APIKey: "k"}, data, "inst", "jei")
+			return err
+		},
+		"RemoveMod": func() error { return RemoveMod(data, "inst", "old.jar") },
+	} {
+		if err := change(); !errors.Is(err, ErrNotManaged) || !strings.Contains(err.Error(), "cairn create") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if requests != 0 {
+		t.Errorf("made %d requests", requests)
+	}
+	entries, err := os.ReadDir(mods)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "old.jar" {
+		t.Errorf("mods folder changed: %v, %v", entries, err)
 	}
 }

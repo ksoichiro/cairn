@@ -42,7 +42,8 @@ func loaderComponents(l Loader, mc, loaderVersion string) ([][2]string, error) {
 }
 
 // CreateInstance writes a new instance folder (instance.cfg, mmc-pack.json
-// and an empty minecraft/mods folder) and returns the instance. Prism picks
+// and an empty minecraft/mods folder) and returns the instance. It also writes
+// the marker file that lets cairn change the instance's mods later. Prism picks
 // it up while running, and on its next start otherwise. It never overwrites
 // an existing folder.
 func CreateInstance(dataDir string, opts CreateOptions) (Instance, error) {
@@ -106,6 +107,10 @@ func CreateInstance(dataDir string, opts CreateOptions) (Instance, error) {
 		return fail(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "mmc-pack.json"), append(data, '\n'), 0o644); err != nil {
+		return fail(err)
+	}
+	// Before instance.cfg, so a folder that counts as an instance always has it.
+	if err := os.WriteFile(filepath.Join(dir, markerFile), []byte("{\"createdBy\": \"cairn\"}\n"), 0o644); err != nil {
 		return fail(err)
 	}
 	cfg := "[General]\nInstanceType=OneSix\nname=" + quoteCfgValue(name) + "\n"

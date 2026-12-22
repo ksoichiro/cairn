@@ -9,10 +9,36 @@ import (
 	"strings"
 )
 
-// modsDir returns the mods folder of an instance, creating it when the
-// instance has a game folder but no mods folder yet.
-func modsDir(dataDir, instanceID string) (Instance, string, error) {
+// markerFile marks an instance folder that CreateInstance made. Only its
+// presence matters. It lives in the folder so that it follows a rename in Prism.
+const markerFile = ".cairn.json"
+
+// ErrNotManaged is returned when a mod change targets an instance without the
+// marker file.
+var ErrNotManaged = errors.New("instance is not managed by cairn")
+
+// managedInstance reads an instance whose mods cairn may change. Every
+// function that writes to an existing instance must get it from here, and
+// before any network access.
+func managedInstance(dataDir, instanceID string) (Instance, error) {
 	inst, err := GetInstance(dataDir, instanceID)
+	if err != nil {
+		return inst, err
+	}
+	fi, err := os.Lstat(filepath.Join(inst.Dir, markerFile))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return inst, err
+	}
+	if err != nil || !fi.Mode().IsRegular() {
+		return inst, fmt.Errorf("%w: %q has no %s file, so its mods are left unchanged. Only instances made by `cairn create` have it: create a new one to change mods with cairn", ErrNotManaged, instanceID, markerFile)
+	}
+	return inst, nil
+}
+
+// modsDir returns the path of the mods folder of an instance whose mods cairn
+// may change. The folder may not exist yet.
+func modsDir(dataDir, instanceID string) (Instance, string, error) {
+	inst, err := managedInstance(dataDir, instanceID)
 	if err != nil {
 		return inst, "", err
 	}
