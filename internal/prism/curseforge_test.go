@@ -101,3 +101,49 @@ func TestAddCurseForgeNeedsKey(t *testing.T) {
 		t.Error("vanilla instance: want error")
 	}
 }
+
+func TestAddCurseForgeRejectedKey(t *testing.T) {
+	data := newModInstance(t, LoaderFabric)
+	for _, tc := range []struct {
+		status int
+		hint   bool
+	}{
+		{http.StatusUnauthorized, true},
+		{http.StatusForbidden, true},
+		{http.StatusInternalServerError, false},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(tc.status)
+		}))
+		c := &CurseForgeClient{BaseURL: srv.URL, APIKey: "secret"}
+		_, err := AddCurseForge(context.Background(), c, data, "inst", "jei")
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), http.StatusText(tc.status)) {
+			t.Errorf("%d: error = %v, want the status", tc.status, err)
+			continue
+		}
+		if got := strings.Contains(err.Error(), CurseForgeKeyEnv); got != tc.hint {
+			t.Errorf("%d: error = %v, key hint = %v, want %v", tc.status, err, got, tc.hint)
+		}
+		if strings.Contains(err.Error(), "secret") {
+			t.Errorf("%d: error leaks the key: %v", tc.status, err)
+		}
+	}
+}
+
+func TestAddCurseForgeForbiddenDownload(t *testing.T) {
+	data := newModInstance(t, LoaderFabric)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/dl" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Write([]byte(`{"data":[{"id":1,"fileName":"a.jar","releaseType":1,"downloadUrl":"http://` + r.Host + `/dl","hashes":[{"value":"` + strings.Repeat("0", 40) + `","algo":1}]}]}`))
+	}))
+	defer srv.Close()
+	c := &CurseForgeClient{BaseURL: srv.URL, APIKey: "k"}
+	// The download host never gets the key, so its 403 says nothing about it.
+	if _, err := AddCurseForge(context.Background(), c, data, "inst", "7"); err == nil || strings.Contains(err.Error(), CurseForgeKeyEnv) {
+		t.Errorf("forbidden download: %v", err)
+	}
+}
