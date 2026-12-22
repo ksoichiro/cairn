@@ -8,7 +8,7 @@ instances. It offers three front ends built on one core:
 - MCP server, so AI agents can work with your instances
 
 Status: early development. The CLI can list instances and installed mods, create instances, add and remove mods, and launch and stop instances.
-The Web UI and the terminal UI list, filter, launch and stop instances. The MCP server lists instances and mods, and launches and stops instances.
+The Web UI and the terminal UI list, filter, launch and stop instances. The MCP server lists instances and mods, adds and removes mods, and launches and stops instances.
 
 ## Usage
 
@@ -153,13 +153,21 @@ Tools:
 | --- | --- |
 | `list_instances` | Same as `cairn list`: filter by `name`, `loader`, `mc`, `group`, and `sort`. |
 | `list_mods` | Same as `cairn mods` for one `instance`. |
+| `add_mod` | Same as `cairn mods add`: installs `source` (`modrinth:<slug>`, `curseforge:<slug>`, or the absolute path of a local archive) in one `instance`. |
+| `remove_mod` | Same as `cairn mods remove`: deletes `filename` (as `list_mods` shows it) from one `instance`. |
 | `launch_instance` | Same as `cairn launch`. |
 | `stop_instance` | Same as `cairn stop`. |
 
 Only stdio is supported, so the server runs as a child of the client and no
-port is opened. The tools never write to an instance folder: mods and
-instance settings stay as they are. `--prism-dir` and `CAIRN_PRISM_DIR` work
-as for the other commands.
+port is opened. `--prism-dir` and `CAIRN_PRISM_DIR` work as for the other
+commands.
+
+`add_mod` and `remove_mod` are the only tools that write to an instance
+folder, and like the CLI they work only on instances made by `cairn create`.
+There is no tool to create an instance, so agents can change mods only in
+instances you created with cairn. cairn asks for no confirmation of its own:
+use your MCP client's permission settings for that. For `curseforge:`
+sources, set `CAIRN_CURSEFORGE_API_KEY` in the environment of the server.
 
 ## Requirements
 
