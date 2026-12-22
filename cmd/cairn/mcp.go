@@ -22,8 +22,8 @@ func runMCP(args []string, _, stderr io.Writer) int {
 		fmt.Fprint(stderr, `Usage: cairn mcp [flags]
 
 Runs an MCP server on stdin and stdout. It offers list_instances, list_mods,
-launch_instance and stop_instance. Stdout carries the protocol only, so
-messages go to stderr. Stop by closing stdin.
+add_mod, remove_mod, launch_instance and stop_instance. Stdout carries the
+protocol only, so messages go to stderr. Stop by closing stdin.
 
 Flags:
 `)

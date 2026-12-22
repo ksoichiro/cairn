@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -12,7 +13,7 @@ import (
 	"github.com/ksoichiro/cairn/internal/prism"
 )
 
-type calls struct{ launched, stopped []string }
+type calls struct{ launched, stopped, added, removed []string }
 
 func fakeOps(c *calls) Ops {
 	return Ops{
@@ -31,6 +32,23 @@ func fakeOps(c *calls) Ops {
 				return nil, nil
 			}
 			return []prism.Mod{{Filename: "x.jar", ID: "x", Version: "1", Enabled: true}}, nil
+		},
+		AddMod: func(_ context.Context, dir, id, source string) ([]string, error) {
+			c.added = append(c.added, dir+" "+id+" "+source)
+			switch id {
+			case "unmanaged":
+				return nil, prism.ErrNotManaged
+			case "partial":
+				return []string{"main.jar"}, errors.New("dependency lib: not found")
+			}
+			return []string{"main.jar", "lib.jar"}, nil
+		},
+		RemoveMod: func(dir, id, filename string) error {
+			if id == "unmanaged" {
+				return prism.ErrNotManaged
+			}
+			c.removed = append(c.removed, dir+" "+id+" "+filename)
+			return nil
 		},
 		Launch: func(_, id string) error { c.launched = append(c.launched, id); return nil },
 		Stop: func(_, id string) error {
@@ -94,9 +112,15 @@ func TestToolsAreListed(t *testing.T) {
 	var names []string
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
+		if tool.Name == "add_mod" || tool.Name == "remove_mod" {
+			a := tool.Annotations
+			if a == nil || a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint != (tool.Name == "remove_mod") {
+				t.Errorf("%s annotations = %+v", tool.Name, a)
+			}
+		}
 	}
 	slices.Sort(names)
-	want := []string{"launch_instance", "list_instances", "list_mods", "stop_instance"}
+	want := []string{"add_mod", "launch_instance", "list_instances", "list_mods", "remove_mod", "stop_instance"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools = %v, want %v", names, want)
 	}
@@ -130,6 +154,46 @@ func TestListMods(t *testing.T) {
 	empty := decode[ListModsOutput](t, call(t, cs, "list_mods", map[string]any{"instance": "none"}))
 	if empty.Mods == nil || len(empty.Mods) != 0 {
 		t.Fatalf("want empty non-nil mods, got %#v", empty.Mods)
+	}
+}
+
+func errorText(t *testing.T, res *mcp.CallToolResult) string {
+	t.Helper()
+	if !res.IsError || len(res.Content) == 0 {
+		t.Fatalf("want tool error, got %+v", res)
+	}
+	text, ok := res.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("content = %+v", res.Content)
+	}
+	return text.Text
+}
+
+func TestAddMod(t *testing.T) {
+	c := &calls{}
+	cs := connect(t, fakeOps(c))
+	out := decode[AddModOutput](t, call(t, cs, "add_mod", map[string]any{"instance": "a", "source": "modrinth:main"}))
+	if !slices.Equal(out.Added, []string{"main.jar", "lib.jar"}) || !slices.Equal(c.added, []string{"data a modrinth:main"}) {
+		t.Fatalf("added = %v, calls = %v", out.Added, c.added)
+	}
+	if got := errorText(t, call(t, cs, "add_mod", map[string]any{"instance": "unmanaged", "source": "/x.jar"})); got != prism.ErrNotManaged.Error() {
+		t.Errorf("unmanaged: %q", got)
+	}
+	got := errorText(t, call(t, cs, "add_mod", map[string]any{"instance": "partial", "source": "modrinth:main"}))
+	if !strings.Contains(got, "not found") || !strings.Contains(got, "main.jar") {
+		t.Errorf("partial failure must name the installed files: %q", got)
+	}
+}
+
+func TestRemoveMod(t *testing.T) {
+	c := &calls{}
+	cs := connect(t, fakeOps(c))
+	decode[ActionOutput](t, call(t, cs, "remove_mod", map[string]any{"instance": "a", "filename": "x.jar.disabled"}))
+	if !slices.Equal(c.removed, []string{"data a x.jar.disabled"}) {
+		t.Fatalf("calls = %v", c.removed)
+	}
+	if got := errorText(t, call(t, cs, "remove_mod", map[string]any{"instance": "unmanaged", "filename": "x.jar"})); got != prism.ErrNotManaged.Error() {
+		t.Errorf("unmanaged: %q", got)
 	}
 }
 

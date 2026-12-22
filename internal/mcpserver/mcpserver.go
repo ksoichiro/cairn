@@ -6,6 +6,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -14,13 +15,17 @@ import (
 )
 
 // Ops are the core operations the tools call. Tests replace them so that no
-// Prism process is looked up, started or stopped.
+// Prism process is looked up, started or stopped, and no mod is changed.
 type Ops struct {
 	List     func(dataDir string) ([]prism.Instance, error)
 	Running  func([]prism.Instance) (map[string]bool, error)
 	ListMods func(dataDir, id string) ([]prism.Mod, error)
-	Launch   func(dataDir, id string) error
-	Stop     func(dataDir, id string) error
+	// AddMod returns the installed file names, also those installed before an
+	// error.
+	AddMod    func(ctx context.Context, dataDir, id, source string) ([]string, error)
+	RemoveMod func(dataDir, id, filename string) error
+	Launch    func(dataDir, id string) error
+	Stop      func(dataDir, id string) error
 }
 
 // DefaultOps uses the real core functions.
@@ -29,8 +34,12 @@ func DefaultOps() Ops {
 		List:     prism.ListInstances,
 		Running:  prism.RunningInstances,
 		ListMods: prism.ListMods,
-		Launch:   prism.Launch,
-		Stop:     prism.Stop,
+		AddMod: func(ctx context.Context, dataDir, id, source string) ([]string, error) {
+			return prism.AddMod(ctx, prism.ModSources{}, dataDir, id, source)
+		},
+		RemoveMod: prism.RemoveMod,
+		Launch:    prism.Launch,
+		Stop:      prism.Stop,
 	}
 }
 
@@ -59,15 +68,35 @@ type ListModsOutput struct {
 	Mods []prism.Mod `json:"mods"`
 }
 
-// ActionOutput is the result of launch_instance and stop_instance.
+// AddModInput names one instance and the mod to install in it.
+type AddModInput struct {
+	Instance string `json:"instance" jsonschema:"instance ID (the instance folder name, as shown by list_instances)"`
+	Source   string `json:"source" jsonschema:"modrinth:<slug or ID>, curseforge:<slug or numeric ID>, or the absolute path of a local mod archive"`
+}
+
+// AddModOutput is the result of add_mod.
+type AddModOutput struct {
+	Added []string `json:"added" jsonschema:"file names of the installed archives, including required dependencies"`
+}
+
+// RemoveModInput names one mod archive of an instance.
+type RemoveModInput struct {
+	Instance string `json:"instance" jsonschema:"instance ID (the instance folder name, as shown by list_instances)"`
+	Filename string `json:"filename" jsonschema:"file name of the mod archive, as shown by list_mods (including a .disabled suffix)"`
+}
+
+// ActionOutput is the result of remove_mod, launch_instance and stop_instance.
 type ActionOutput struct {
 	Message string `json:"message"`
 }
 
-// New returns an MCP server whose tools read the Prism data directory dataDir.
+// New returns an MCP server whose tools work on the Prism data directory
+// dataDir.
 //
-// Only listing, launching and stopping are offered. Nothing here writes to an
-// instance folder, so existing instances stay untouched.
+// add_mod and remove_mod are the only tools that write to an instance folder.
+// The core refuses instances that cairn did not create, so there is no check
+// here. Creating instances is deliberately not offered: a person decides which
+// instances an agent may change by running "cairn create".
 func New(dataDir string, ops Ops) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "cairn", Version: version.Version}, nil)
 
@@ -123,11 +152,39 @@ func New(dataDir string, ops Ops) *mcp.Server {
 		return nil, ListModsOutput{Mods: mods}, nil
 	})
 
-	destructive := false
+	destructive, notDestructive, closedWorld := true, false, false
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "add_mod",
+		Description: "Install a mod in an instance made by `cairn create` (other instances are refused). From Modrinth or CurseForge it picks the newest version that fits the instance and also installs required dependencies. Existing files are never replaced.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &notDestructive},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddModInput) (*mcp.CallToolResult, AddModOutput, error) {
+		added, err := ops.AddMod(ctx, dataDir, in.Instance, in.Source)
+		if err != nil {
+			// A tool error carries no structured output, so name the files
+			// that stay installed in the message.
+			if len(added) > 0 {
+				err = fmt.Errorf("%w (already installed before the error: %s)", err, strings.Join(added, ", "))
+			}
+			return nil, AddModOutput{}, err
+		}
+		return nil, AddModOutput{Added: added}, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "remove_mod",
+		Description: "Delete one mod archive from an instance made by `cairn create` (other instances are refused). Mods that depend on it are not checked.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive, OpenWorldHint: &closedWorld},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in RemoveModInput) (*mcp.CallToolResult, ActionOutput, error) {
+		if err := ops.RemoveMod(dataDir, in.Instance, in.Filename); err != nil {
+			return nil, ActionOutput{}, err
+		}
+		return nil, ActionOutput{Message: fmt.Sprintf("Removed: %s", in.Filename)}, nil
+	})
+
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "launch_instance",
 		Description: "Ask Prism Launcher to launch an instance. Returns once the request is made, not when the game is up.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &notDestructive},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in InstanceInput) (*mcp.CallToolResult, ActionOutput, error) {
 		if err := ops.Launch(dataDir, in.Instance); err != nil {
 			return nil, ActionOutput{}, err
