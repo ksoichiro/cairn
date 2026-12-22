@@ -91,7 +91,9 @@ dependencies are not installed.
 
 `curseforge:` takes a slug or a numeric mod ID and needs an API key from the
 [CurseForge console](https://console.curseforge.com/) in the
-`CAIRN_CURSEFORGE_API_KEY` environment variable. A mod whose author disallows
+`CAIRN_CURSEFORGE_API_KEY` environment variable. An Upload API token does not
+work. Put the key in single quotes when you set it in a shell, because it
+contains `$`. A mod whose author disallows
 downloads through the API cannot be fetched: download it from the CurseForge
 site and add the local file.
 

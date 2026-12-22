@@ -73,7 +73,11 @@ func (c *CurseForgeClient) get(ctx context.Context, rawURL string, withKey bool)
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
-		return nil, fmt.Errorf("curseforge: %s: %s", req.URL.Path, resp.Status)
+		err := fmt.Errorf("curseforge: %s: %s", req.URL.Path, resp.Status)
+		if withKey && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+			return nil, fmt.Errorf("%w: check that %s is a Core API key from https://console.curseforge.com/ (an Upload API token does not work) and that the shell did not expand the $ in it (put the key in single quotes)", err, CurseForgeKeyEnv)
+		}
+		return nil, err
 	}
 	return resp, nil
 }
